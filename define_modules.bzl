@@ -1,9 +1,11 @@
 load("//build/bazel_common_rules/dist:dist.bzl", "copy_to_dist_dir")
-load("//msm-kernel:target_variants.bzl", "get_all_variants")
+load("//build:somc.bzl", "config_variant", "get_all_variants", "KERNEL")
 load("//build/kernel/kleaf:kernel.bzl", "ddk_module")
 
 def define_modules(target, variant):
     kernel_build_variant = "{}_{}".format(target, variant)
+    # The configuration: consolidate or perf (also for the Sony platforms)
+    variant = config_variant(variant)
     include_base = "../../../{}".format(native.package_name())
 
     #The below will take care of the defconfig
@@ -40,11 +42,11 @@ def define_modules(target, variant):
         local_defines = [
             "GSI_TRACE_INCLUDE_PATH={}/drivers/platform/msm/gsi".format(include_base),
         ],
-        kernel_build = "//msm-kernel:{}".format(kernel_build_variant),
+        kernel_build = "{}:{}".format(KERNEL, kernel_build_variant),
         deps = [
             ":gsi_headers",
             ":include_headers",
-            "//msm-kernel:all_headers",
+            KERNEL + ":all_headers",
         ],
     )
     mod_list.append("{}_gsim".format(kernel_build_variant))
@@ -200,16 +202,16 @@ def define_modules(target, variant):
             "IPA_TRACE_INCLUDE_PATH={}/drivers/platform/msm/ipa/ipa_v3".format(include_base),
             "RNDIS_TRACE_INCLUDE_PATH={}/drivers/platform/msm/ipa/ipa_clients".format(include_base),
         ],
-        kernel_build = "//msm-kernel:{}".format(kernel_build_variant),
+        kernel_build = "{}:{}".format(KERNEL, kernel_build_variant),
         deps = [
             ":{}_config_headers".format(variant),
             ":gsi_headers",
             ":include_headers",
             ":ipa_headers",
             ":ipa_clients",
-            "//msm-kernel:all_headers",
+            KERNEL + ":all_headers",
             ":{}_gsim".format(kernel_build_variant),
-            "//vendor/qcom/opensource/datarmnet-ext/mem:{}_rmnet_mem".format(kernel_build_variant),
+            "//modules/datarmnet-ext/mem:{}_rmnet_mem".format(kernel_build_variant),
         ],
     )
     mod_list.append("{}_ipam".format(kernel_build_variant))
@@ -222,7 +224,7 @@ def define_modules(target, variant):
         ],
         kconfig = "config/Kconfig",
         defconfig = include_defconfig,
-        kernel_build = "//msm-kernel:{}".format(kernel_build_variant),
+        kernel_build = "{}:{}".format(KERNEL, kernel_build_variant),
         local_defines = [
             "RNDIS_TRACE_INCLUDE_PATH={}/drivers/platform/msm/ipa/ipa_clients".format(include_base),
         ],
@@ -233,7 +235,7 @@ def define_modules(target, variant):
             ":include_headers",
             ":ipa_headers",
             ":ipa_clients",
-            "//msm-kernel:all_headers",
+            KERNEL + ":all_headers",
         ],
     )
     mod_list.append("{}_ipanetm".format(kernel_build_variant))
@@ -251,7 +253,7 @@ def define_modules(target, variant):
             ],
             kconfig = "config/Kconfig",
             defconfig = include_defconfig,
-            kernel_build = "//msm-kernel:{}".format(kernel_build_variant),
+            kernel_build = "{}:{}".format(KERNEL, kernel_build_variant),
             deps = [
                 ":consolidate_config_headers",
                 ":{}_ipam".format(kernel_build_variant),
@@ -259,11 +261,19 @@ def define_modules(target, variant):
                 ":include_headers",
                 ":ipa_headers",
                 ":ipa_clients",
-                "//msm-kernel:all_headers",
+                KERNEL + ":all_headers",
                 ":{}_gsim".format(kernel_build_variant),
             ],
         )
         mod_list.append("{}_ipatestm".format(kernel_build_variant))
+
+    # All modules of the variant, e.g. for the ext_modules of the Sony
+    # kernels (msm-kernel/somc).
+    native.filegroup(
+        name = "{}_dataipa".format(kernel_build_variant),
+        srcs = mod_list,
+        visibility = ["//visibility:public"],
+    )
 
     copy_to_dist_dir(
         name = "{}_modules_dist".format(kernel_build_variant),
